@@ -557,6 +557,13 @@ export function registerSocketHandlers(
       const { roomId, playerId } = session;
       if (!roomId || !playerId) return;
 
+      // Si el jugador ya tiene otra conexión activa (por ejemplo recargó y
+      // reanudó antes de que el servidor detectara el cierre del socket viejo),
+      // este disconnect es obsoleto: no debe marcarlo ausente ni programar su
+      // abandono. La sala por playerId la ocupa el socket activo.
+      const playerSockets = io.sockets.adapter.rooms.get(playerId);
+      if (playerSockets && playerSockets.size > 0) return;
+
       const room = roomManager.getRoom(roomId);
       if (!room) return;
       // Deja de contar como conectado de inmediato, aunque siga en la mesa:
@@ -570,6 +577,7 @@ export function registerSocketHandlers(
         socket.to(roomId).emit("player_disconnected", { playerId, graceMs });
         emitRoomUpdated(room);
         broadcastGameState(room);
+        cancelGrace(playerId);
         graceTimers.set(
           playerId,
           setTimeout(() => {
@@ -579,6 +587,8 @@ export function registerSocketHandlers(
             // temporizador y el callback no llega a ejecutarse: que se esté
             // ejecutando significa que sigue sin conexión.
             if (!current || !current.players.some((p) => p.id === playerId)) return;
+            // Defensa extra: si hay una conexión activa, no expulsar.
+            if ((io.sockets.adapter.rooms.get(playerId)?.size ?? 0) > 0) return;
             applyLeave(roomId, playerId, false);
           }, graceMs)
         );
