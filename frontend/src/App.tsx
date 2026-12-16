@@ -227,8 +227,11 @@ export default function App() {
     socket.on("room_error", onRoomError);
 
     // Si el socket ya estaba conectado antes de montar este efecto, el evento
-    // `connect` ya pasó: la reanudación se lanza igualmente.
-    if (socket.connected) resumeIfPossible();
+    // `connect` ya pasó: sincroniza el estado y relanza la reanudación.
+    if (socket.connected) {
+      setOnline(true);
+      resumeIfPossible();
+    }
 
     return () => {
       socket.off("connect", onConnect);
