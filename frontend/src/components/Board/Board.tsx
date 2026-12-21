@@ -11,7 +11,7 @@ import {
   replayChain,
   DEFAULT_CONFIG,
 } from "./dominoLayout";
-import type { ChainBuilder, ChainLayout, Side } from "./dominoLayout";
+import type { BoardConfig, ChainBuilder, ChainLayout, Side } from "./dominoLayout";
 import "./Board.css";
 
 const MIN_TILE_H = 60; //TAMANO DE LAS FICHAS EN EL TABLERO
@@ -27,6 +27,17 @@ const BOARD_PAD_Y = 12;
 // completa verifica que el serpentín de 28 fichas cabe dentro.
 const RESERVED_W_UNITS = 50;
 const RESERVED_H_UNITS = 28;
+
+// Configuración del layout según el dispositivo: en teléfono/tablet (puntero
+// "coarse", táctil) el cruce ocurre antes (límite 5 => la 6ª ficha del lado
+// cruza); en laptop/PC (puntero fino) se mantiene el valor por defecto (6).
+function getLayoutConfig(): BoardConfig {
+  const coarse =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches;
+  return { ...DEFAULT_CONFIG, turnLimitPerSide: coarse ? 5 : DEFAULT_CONFIG.turnLimitPerSide };
+}
 
 // Área del serpentín, en "unidades" (una ficha horizontal mide 2 unidades de
 // ancho). Norma de cruce: cada lado cuenta sus fichas desde la primera pieza
@@ -83,14 +94,14 @@ interface Frame {
  * la ronda, su centro de inicio siempre se puede volver a calcular, y el marco
  * sale idéntico al que ya tenían los demás.
  */
-function roundStartCenter(anchor: Tile): { x: number; y: number } {
-  const layout = builderToLayout(createChain(anchor, DEFAULT_CONFIG));
+function roundStartCenter(anchor: Tile, config: BoardConfig): { x: number; y: number } {
+  const layout = builderToLayout(createChain(anchor, config));
   let minX = layout.minX;
   let maxX = layout.maxX;
   let minY = layout.minY;
   let maxY = layout.maxY;
   for (const side of ["left", "right"] as const) {
-    const zone = predictNextPlacement(side, layout, DEFAULT_CONFIG);
+    const zone = predictNextPlacement(side, layout, config);
     if (!zone) continue;
     minX = Math.min(minX, zone.x - 1);
     maxX = Math.max(maxX, zone.x + 1);
@@ -188,6 +199,10 @@ export function Board({
   estadoPartida,
   starterName,
 }: BoardProps) {
+  // Config estable por dispositivo: móvil/tablet cruza en la ficha 5 (límite 5),
+  // laptop/PC mantiene la ficha 6 (límite 6, por defecto).
+  const config = useMemo(() => getLayoutConfig(), []);
+
   const boardRef = useRef<HTMLDivElement | null>(null);
   const builderRef = useRef<ChainBuilder | null>(null);
   const processedRef = useRef<Tile[] | null>(null);
@@ -227,7 +242,7 @@ export function Board({
     // mismos lados que en vivo, así que cada ficha cae en su sitio.
     const rebuild = (): ChainBuilder => {
       const anchor = findAnchorIndex(tiles, anchorId);
-      const builder = replayChain(tiles, Math.max(anchor, 0), DEFAULT_CONFIG);
+      const builder = replayChain(tiles, Math.max(anchor, 0), config);
       builderRef.current = builder;
       processedRef.current = tiles.slice();
       // La última jugada fue por el extremo contrario al ancla: se deja la
@@ -237,7 +252,7 @@ export function Board({
       // ronda, no con el de ahora: así el tablero se dibuja en el mismo sitio
       // que en el de los que no recargaron. Sin ancla conocida (registro muy
       // antiguo) no se puede saber, y se usa el centro actual.
-      roundCenterRef.current = anchor >= 0 ? roundStartCenter(tiles[anchor]) : null;
+      roundCenterRef.current = anchor >= 0 ? roundStartCenter(tiles[anchor], config) : null;
       coldBuildRef.current = true;
       return builder;
     };
@@ -274,23 +289,23 @@ export function Board({
     // el array recibido, las de la izquierda van de la más externa a la más
     // interna; por eso las de la izquierda se recorren en orden inverso.
     for (let i = leftAdds.length - 1; i >= 0; i--) {
-      placeTile(leftAdds[i], "left", builder, DEFAULT_CONFIG);
+      placeTile(leftAdds[i], "left", builder, config);
     }
     for (const t of rightAdds) {
-      placeTile(t, "right", builder, DEFAULT_CONFIG);
+      placeTile(t, "right", builder, config);
     }
 
     processedRef.current = tiles.slice();
     return builderToLayout(builder);
-  }, [tiles, anchorId]);
+  }, [tiles, anchorId, config]);
 
   const leftZone = useMemo(
-    () => predictNextPlacement("left", layout, DEFAULT_CONFIG),
-    [layout]
+    () => predictNextPlacement("left", layout, config),
+    [layout, config]
   );
   const rightZone = useMemo(
-    () => predictNextPlacement("right", layout, DEFAULT_CONFIG),
-    [layout]
+    () => predictNextPlacement("right", layout, config),
+    [layout, config]
   );
 
   // Previsión con la ficha REAL que se arrastra. La zona de colocación se queda
@@ -299,16 +314,16 @@ export function Board({
   const leftPreview = useMemo(
     () =>
       dragTile
-        ? predictNextPlacement("left", layout, DEFAULT_CONFIG, dragTile)
+        ? predictNextPlacement("left", layout, config, dragTile)
         : null,
-    [dragTile, layout]
+    [dragTile, layout, config]
   );
   const rightPreview = useMemo(
     () =>
       dragTile
-        ? predictNextPlacement("right", layout, DEFAULT_CONFIG, dragTile)
+        ? predictNextPlacement("right", layout, config, dragTile)
         : null,
-    [dragTile, layout]
+    [dragTile, layout, config]
   );
 
   // Los bounds de fichas + zonas determinan el tamaño del lienzo y las celdas
