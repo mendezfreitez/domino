@@ -1,17 +1,48 @@
 :root {
-  --bg: #10141a;
-  --bg-panel: #1a212b;
-  --bg-panel-2: #242e3a;
-  --border: #2f3b49;
-  --text: #e8edf2;
-  --text-dim: #8b98a5;
+  color-scheme: dark;
+  /* Base (valores originales preservados donde los usan tablero/mano) */
+  --bg: #0f1a1d;
+  --bg-elevated: #162427;
+  --bg-panel: #1a212b; /* original: usado por PlayerHand */
+  --bg-panel-2: #1f3337;
+  --bg-panel-3: #243c40;
+  --border: #2f3b49; /* original: usado por Board/PlayerHand */
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --text: #eef4f5;
+  --text-dim: #8b98a5; /* original: usado por Board */
+  --text-muted: #7f9598;
+
+  /* Superficies nuevas para UI (no usadas por tablero/mano) */
+  --surface: #18282b;
+  --surface-2: #1f3337;
+  --surface-3: #243c40;
+
+  /* Brand / accent (mantener: usados por fichas jugables/selección) */
   --accent: #4f9cf6;
   --accent-soft: rgba(79, 156, 246, 0.14);
+  --accent-strong: #7ab8ff;
+  --accent-glow: rgba(79, 156, 246, 0.28);
+
+  /* Estados */
   --turn: #ffd166;
   --danger: #ff6b6b;
+  --danger-soft: rgba(255, 107, 107, 0.12);
+  --success: #4dd6a3;
+
+  /* Fichas (NO CAMBIAR: usadas por tablero/mano) */
   --tile-bg: #f7f1e0;
   --tile-dot: #1c1c1c;
-  --shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+
+  /* Superficies / FX */
+  --radius: 14px;
+  --radius-sm: 10px;
+  --radius-lg: 20px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 20px 60px rgba(0, 0, 0, 0.45);
+  --ring: 0 0 0 3px rgba(79, 156, 246, 0.22);
+  --transition: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 * {
@@ -26,68 +57,107 @@ body,
 }
 
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: radial-gradient(circle at 50% 50%, #0e4944 1%, var(--bg) 106%);
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(900px 500px at 50% -10%, rgba(66, 170, 150, 0.18), transparent 70%),
+    radial-gradient(700px 500px at 50% 110%, rgba(30, 90, 90, 0.22), transparent 70%),
+    radial-gradient(circle at 50% 45%, #123a3a 0%, #0f1a1d 62%, #0b1416 100%);
   /* Móvil: evita el retardo de doble-toque y el zoom táctil al pulsar (los
      botones responden al primer toque). */
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
-button {
+button:not(.domino-tile) {
   font-family: inherit;
-  font-size: 1.4rem;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.65rem 1.25rem;
-  background: var(--bg-panel-2);
-  color: var(--text-dim);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1.25rem;
+  background: linear-gradient(180deg, var(--bg-panel-3) 0%, var(--bg-panel-2) 100%);
+  color: var(--text);
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.05s ease;
+  transition: background var(--transition), border-color var(--transition),
+    box-shadow var(--transition), transform 80ms ease, color var(--transition);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  width: 100%;
+  display: flex;
+  justify-content: center;
 }
 
-button:hover:not(:disabled) {
-  background: #2d3947;
-  border-color: var(--accent);
+button:not(.domino-tile):hover:not(:disabled) {
+  background: linear-gradient(180deg, #2a454a 0%, #223a3e 100%);
+  border-color: rgba(79, 156, 246, 0.45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
-button:active:not(:disabled) {
+button:not(.domino-tile):active:not(:disabled) {
   transform: translateY(1px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
-button:disabled {
+button:focus-visible,
+input[type="text"]:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+button:not(.domino-tile):disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--bg-panel);
-  font-weight: 500;
-  font-size: 1.3rem;
-  text-transform: uppercase;
+button.primary:not(.domino-tile) {
+  background: linear-gradient(180deg, #5aa7ff 0%, var(--accent) 100%);
+  border-color: rgba(122, 184, 255, 0.7);
+  color: #0b1a24;
   font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 18px rgba(79, 156, 246, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  width: auto;
+  padding: 10px 30px;
 }
 
-button.primary:hover:not(:disabled) {
-  background: #63aaff;
+button.primary:not(.domino-tile):hover:not(:disabled) {
+  background: linear-gradient(180deg, #72b6ff 0%, #5aa7ff 100%);
+  border-color: rgba(150, 205, 255, 0.8);
+  box-shadow: 0 8px 24px rgba(79, 156, 246, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
 input[type="text"] {
   font-family: inherit;
   font-size: 1rem;
-  padding: 0.65rem 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg-panel);
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: rgba(10, 22, 24, 0.6);
   color: var(--text);
+  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+  min-height: 48px;
+}
+
+input[type="text"]::placeholder {
+  color: #6f8689;
+}
+
+input[type="text"]:hover {
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 input[type="text"]:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: rgba(79, 156, 246, 0.7);
+  box-shadow: var(--ring);
+  background: rgba(10, 22, 24, 0.85);
 }
 
 .app {
@@ -97,28 +167,31 @@ input[type="text"]:focus {
 }
 
 .error-banner {
-  background: rgba(255, 107, 107, 0.12);
-  border: 1px solid var(--danger);
-  color: var(--danger);
-  border-radius: 10px;
-  padding: 0.6rem 0.9rem;
+  background: linear-gradient(180deg, rgba(255, 107, 107, 0.14) 0%, rgba(255, 107, 107, 0.08) 100%);
+  border: 1px solid rgba(255, 107, 107, 0.35);
+  color: #ffb0b0;
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 1rem;
   font-size: 0.95rem;
+  line-height: 1.4;
 }
 
 /* Aviso de conexión. Va fijo y por encima porque la mesa de juego ocupa toda la
    pantalla: empujarla hacia abajo la encogería. */
 .status-banner {
   position: fixed;
-  top: 14px;
+  top: 16px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 60;
   max-width: min(88vw, 520px);
-  background: var(--bg-panel);
-  border-color: var(--border);
-  color: var(--text-dim);
+  background: rgba(24, 40, 43, 0.96);
+  border: 1px solid var(--border-strong);
+  color: #d5e6e8;
   box-shadow: var(--shadow);
   text-align: center;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .waiting-text {
@@ -135,24 +208,30 @@ input[type="text"]:focus {
     grid-template-columns: minmax(60px, 70px) minmax(0, 1fr) minmax(60px, 70px);
   }
 
-  .pass-modal {
-    padding: 2rem 3rem;
+  .pass-modal,
+  .reveal-modal {
+    padding: 1.8rem 2.25rem;
     border-radius: 30px;
   }
 
-  .pass-modal p, .reveal-title {
-    font-size: 2.8rem!important;
+  .pass-modal p,
+  .reveal-title {
+    font-size: 2.8rem !important;
   }
 
-  
   .reveal-subtitle > div {
-    font-size: 2.6rem!important;
+    font-size: 2.6rem !important;
     padding: 0.5rem 0;
   }
 
-  button.primary {
+  button.primary:not(.domino-tile) {
     font-size: 2.6rem;
     padding: 1rem 3rem;
     border-radius: 20px;
+  }
+
+  .pass-modal button,
+  .reveal-modal button {
+    padding: 1rem 3rem !important;
   }
 }

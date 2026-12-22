@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent } from "react";
 import { createPortal } from "react-dom";
+import { LogOut } from "lucide-react";
 import { Board } from "../../components/Board/Board";
 import { toRotatedView } from "../../components/Board/dominoLayout";
 import type { Orientation } from "../../components/Board/dominoLayout";
@@ -738,8 +739,10 @@ const estadoPartida = (state: any) => {
               <button
                 className="game-leave"
                 onClick={() => setShowLeaveConfirm(true)}
+                aria-label="Abandonar partida"
               >
-                Abandonar
+                <LogOut size={17} aria-hidden="true" />
+                <span>Abandonar</span>
               </button>
             </div>
           </header>

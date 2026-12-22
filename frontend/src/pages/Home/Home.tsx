@@ -37,22 +37,26 @@ export function Home({ initialName, onNameChange, onClearError, error }: HomePro
   return (
     <div className="home">
       <header className="home-header">
-        <h1 className="home-title">Dominó Online</h1>
+        <p className="home-eyebrow">Juego de mesa en línea</p>
+        <h1 className="home-title">Dominó</h1>
+        <p className="home-subtitle">4 jugadores · 2 vs 2 · en tiempo real</p>
       </header>
 
       <section className="home-card">
-        <label className="home-label" htmlFor="player-name">
-          Tu nombre
-        </label>
-        <input
-          id="player-name"
-          type="text"
-          value={name}
-          maxLength={20}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Ej. Daniel"
-          autoComplete="off"
-        />
+        <div className="home-field">
+          <label className="home-label" htmlFor="player-name">
+            Tu nombre
+          </label>
+          <input
+            id="player-name"
+            type="text"
+            value={name}
+            maxLength={20}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Ej. Daniel"
+            autoComplete="off"
+          />
+        </div>
 
         <form onSubmit={handleCreate}>
           <button type="submit" className="primary home-create">
@@ -65,19 +69,22 @@ export function Home({ initialName, onNameChange, onClearError, error }: HomePro
         <form onSubmit={handleJoin} className="home-join-form">
           <input
             type="text"
+            className="home-code-input"
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="Código de sala, ej. A7K92"
+            placeholder="CÓDIGO"
             maxLength={5}
             autoComplete="off"
+            aria-label="Código de sala"
           />
-          <button type="submit" disabled={code.length !== 5}>
+          <button type="submit" className="home-join-btn" disabled={code.length !== 5}>
             {joining ? "Uniéndose…" : "Unirse"}
           </button>
         </form>
 
-        {error && <div className="error-banner home-error">{error}</div>}
+        {error && <div className="error-banner home-error" role="alert">{error}</div>}
       </section>
+      <p className="home-footnote">Comparte el código de sala con tus amigos para jugar.</p>
     </div>
   );
 }

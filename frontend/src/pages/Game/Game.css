@@ -45,26 +45,39 @@
 
 .game-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
 
   position: fixed;
   width: -webkit-fill-available;
   padding-right: 20px;
+  z-index: 5;
+  pointer-events: none;
+  margin-top: 4px;
+}
+.game-header > * {
+  pointer-events: auto;
 }
 
 .game-room {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  gap: 10px;
+  padding: 0.45rem 0.75rem;
+  background: rgba(12, 26, 28, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .game-room-label {
-  color: var(--text-dim);
-  font-size: 1.2rem;
+  color: #8fa5a8;
+  font-size: 0.95rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
 }
 
 .game-header-left {
@@ -75,76 +88,90 @@
 }
 
 .game-header-right {
-  gap: 0.2rem;
+  gap: 0.55rem;
   flex-direction: column;
   display: flex;
+  align-items: flex-end;
 }
 
 .game-scoreboard {
   display: flex;
   flex-direction: column;
-  gap: 0rem;
-  /* background: var(--bg-panel);
-  border: 1px solid var(--border); */
-  border-radius: 10px;
-  padding: 0.4rem 0;
-  min-width: 150px;
+  background: linear-gradient(180deg, rgba(24, 44, 47, 0.88) 0%, rgba(16, 32, 35, 0.9) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  padding: 0.5rem 1rem;
+  min-width: 285px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .game-scoreboard-label {
-  color: var(--text-dim);
-  font-size: 1rem;
+  color: #8faeb2;
+  font-size: 0.92rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.16em;
+  margin-bottom: 0.15rem;
 }
 
 .game-score {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  font-size: 1.6rem;
+  gap: 0.55rem;
+  font-size: 1.35rem;
+  padding: 0.1rem 0;
 }
 
 .game-score-dot {
-  width: 0.6rem;
-  height: 0.6rem;
+  width: 0.55rem;
+  height: 0.55rem;
   border-radius: 999px;
   flex: none;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.04);
 }
 
 .game-score-dot.team-0 {
   background: var(--accent);
+  box-shadow: 0 0 10px rgba(79, 156, 246, 0.45);
 }
 
 .game-score-dot.team-1 {
   background: var(--turn);
+  box-shadow: 0 0 10px rgba(255, 209, 102, 0.35);
 }
 
 .game-score-name {
   font-weight: 600;
   white-space: nowrap;
+  color: #dce8ea;
+  font-size: 1.5rem;
 }
 
 .game-score.team-0 .game-score-name {
-  color: var(--accent);
+  color: #beddff;
 }
 
 .game-score.team-1 .game-score-name {
-  color: var(--turn);
+  color: #ffe8a8;
 }
 
 .game-score-points {
   margin-left: auto;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: #f2f7f8;
+  font-size: 1.5rem;
+  padding-left: 1rem;
 }
 
 .game-room-code {
   font-weight: 700;
-  letter-spacing: 0.2em;
-  font-size: 1.4rem;
-  color: var(--accent);
+  letter-spacing: 0.18em;
+  font-size: 1.45rem;
+  color: #9fd0ff;
+  font-variant-numeric: tabular-nums;
 }
 
 .game-turn-status {
@@ -155,11 +182,24 @@
 }
 
 .game-leave {
-  color: var(--danger);
-  border-color: rgba(255, 107, 107, 0.45);
-  background: transparent;
-  padding: 0.7rem 1.8rem;
-  font-size: 1.4rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #f2b0b0;
+  border-color: rgba(255, 107, 107, 0.28);
+  background: rgba(30, 20, 22, 0.35);
+  padding: 0.65rem 1.15rem;
+  font-size: 1.12rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.game-leave:hover:not(:disabled) {
+  color: #ffd0d0;
+  border-color: rgba(255, 107, 107, 0.5);
+  background: rgba(255, 107, 107, 0.12);
+  box-shadow: none;
 }
 
 .game-table {
@@ -263,43 +303,99 @@
   background: var(--accent);
 }
 
-.pass-modal-overlay {
+/* --- Modales: base compartida ------------------------------------------- */
+.pass-modal-overlay,
+.reveal-overlay,
+.wait-overlay {
   position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
-  z-index: 40;
+  padding: 1.25rem;
+  background: radial-gradient(
+    circle at 50% 45%,
+    rgba(10, 26, 28, 0.6) 0%,
+    rgba(3, 9, 11, 0.82) 100%
+  );
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.pass-modal-overlay { z-index: 40; }
+.reveal-overlay { z-index: 50; }
+.wait-overlay { z-index: 60; }
+
+.pass-modal,
+.reveal-modal {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    rgba(26, 46, 49, 0.97) 0%,
+    rgba(14, 27, 30, 0.98) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 28px;
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(79, 156, 246, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: pass-pop 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  color: var(--text);
+  max-width: 90%;
+  overflow: auto;
+}
+
+/* Filete luminoso superior, común a todos los modales. */
+.pass-modal::before,
+.reveal-modal::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  /* background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(79, 156, 246, 0.85),
+    rgba(255, 209, 102, 0.7),
+    transparent
+  ); */
+  opacity: 0.7;
+  pointer-events: none;
 }
 
 .pass-modal {
-  background: var(--bg-panel);
-  border: 1px solid var(--accent-soft);
-  border-radius: 24px;
-  padding: 1rem 1.2rem;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-  animation: pass-pop 0.25s ease;
-  display: flex;
-  row-gap: 20px;
-  flex-direction: column;
-  align-items: center;
+  padding: 1.5rem 2rem;
+  row-gap: 1.15rem;
 }
 
-.pass-modal button, .reveal-modal button{
-  font-size: 1.8rem!important;
-  padding: 10px 44px;
+.pass-modal button,
+.reveal-modal button {
+  font-size: 1.8rem !important;
+  padding: 0.7rem 2.35rem !important;
+  border-radius: 14px;
 }
 
 .pass-modal p {
   margin: 0;
-  color: var(--text);
+  color: #eef5f6;
   font-size: 2.4rem;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .pass-modal p strong {
-  color: var(--accent);
-  font-size: 1.3em;
+  color: #9fd0ff;
+  font-size: 1.15em;
   font-weight: 700;
 }
 
@@ -311,16 +407,30 @@
 
 .leave-confirm-modal {
   max-width: 560px;
-  text-align: center;
+  gap: 0.95rem;
+  padding: 2rem 2.25rem;
+  border-color: rgba(255, 107, 107, 0.3);
+}
+
+.leave-confirm-modal::before {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 107, 107, 0.85),
+    transparent
+  );
 }
 
 .leave-confirm-title {
-  line-height: 1.25;
+  line-height: 1.3;
+  font-weight: 700;
 }
 
 .leave-confirm-note {
-  color: var(--text-dim);
+  display: block;
+  color: #c8b0b0;
   font-size: 1.3rem;
+  line-height: 1.4;
   text-align: center;
 }
 
@@ -330,27 +440,30 @@
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
+  margin-top: 0.35rem;
 }
 
-.leave-confirm-actions>button {
-  padding: 0.55rem 1.4rem !important;
+.leave-confirm-actions > button {
+  padding: 0.6rem 1.6rem !important;
+  font-size: 1.45rem !important;
 }
 
 /* Resultado por abandono: no se revelan fichas, solo quién se fue y qué
    jugadores del equipo contrario ganan. */
 .player-left-modal {
   max-width: 720px;
-  text-align: center;
-  gap: 1rem;
+  gap: 0.9rem;
+  padding: 2.2rem 2.5rem;
 }
 
 .player-left-message {
   font-size: 1.7rem;
-  line-height: 1.4;
+  line-height: 1.45;
+  color: #d5e4e6;
 }
 
 .player-left-message strong {
-  color: var(--accent);
+  color: #9fd0ff;
 }
 
 .player-left-leave {
@@ -360,7 +473,7 @@
 @keyframes pass-pop {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.96);
+    transform: translateY(10px) scale(0.97);
   }
 
   to {
@@ -410,70 +523,61 @@ body.domino-dragging {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pass-modal {
+  .pass-modal,
+  .reveal-modal {
     animation: none;
   }
 }
 
 /* Modal de espera de la siguiente ronda: se superpone al de conteo
    (reveal-overlay, z-index 50) para taparlo mientras faltan jugadores. */
-.wait-overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
-  z-index: 60;
-}
-
 .wait-modal-note {
-  color: var(--text-dim);
+  color: #b6c9cc;
   font-size: 2.2rem;
+  line-height: 1.35;
   text-align: center;
+  padding-top: 0.2rem;
 }
 
-/* Modal de fin de partida: revela las manos de los demás jugadores */
-.reveal-overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
-  z-index: 50;
-  padding: 1.25rem;
-}
-
+/* Modal de fin de ronda / partida: resultados y conteo de fichas */
 .reveal-modal {
-  background: var(--bg-panel);
-  border: 1px solid var(--accent-soft);
-  border-radius: 28px;
-  padding: 0.5rem 1.75rem;
-  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6);
+  padding: 2.1rem 2.6rem;
+  gap: 1rem;
   width: auto;
-  padding: 30px 40px;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.7rem;
-  animation: pass-pop 0.25s ease;
   min-width: 35%;
 }
 
 .reveal-title {
   margin: 0;
-  font-size: 1.8rem;
-  color: var(--text);
-  font-weight: bold;
+  font-size: 2.2rem;
+  color: #f3f9fa;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  width: 100%;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .reveal-subtitle {
   margin: 0;
-  color: var(--text-dim);
+  color: #c2d4d7;
   font-size: 1.4rem;
-  line-height: 34px;
+  line-height: 1.45;
+}
+
+/* Destaca la línea de resultado ("Ronda X terminada" / "Conteo de fichas"). */
+.reveal-modal > .reveal-subtitle {
+  padding: 0.8rem 1.25rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  max-width: 100%;
+}
+
+.reveal-modal > .reveal-subtitle strong {
+  color: #9fd0ff;
+  font-weight: 700;
 }
 
 .reveal-list {
@@ -494,12 +598,21 @@ body.domino-dragging {
   justify-content: space-between;
   gap: 0.1rem;
   padding: 6px 10px 14px 20px;
-  border-radius: 12px;
-  /* background: rgba(255, 255, 255, 0.03); */
-  background: #2e3e6c26;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 4px solid rgba(79, 156, 246, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   width: 100%;
   height: 160px;
+}
+
+.reveal-team.team-1 {
+  border-left-color: rgba(255, 209, 102, 0.65);
 }
 
 .reveal-team-name {
@@ -520,10 +633,13 @@ body.domino-dragging {
 .reveal-team-total {
   font-weight: 700;
   font-size: 1.3rem;
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 8px;
-  padding: 2px 10px;
+  color: #eef5f6;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 10px;
+  padding: 0.3rem 0.8rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .reveal-team-players {
@@ -572,13 +688,22 @@ body.domino-dragging {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.4rem;
   text-align: center;
+  width: 100%;
+  padding: 1.1rem 1.5rem;
+  border-radius: 18px;
+  background: linear-gradient(
+    135deg,
+    rgba(79, 156, 246, 0.1) 0%,
+    rgba(255, 209, 102, 0.08) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .match-end-team {
   margin: 0;
-  font-size: 2.2rem;
+  font-size: 2.3rem;
   font-weight: 800;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -611,7 +736,12 @@ body.domino-dragging {
   flex-direction: column;
   align-items: center;
   gap: 0.55rem;
-  margin-top: 0.4rem;
+  margin-top: 0.2rem;
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .match-end-label {
@@ -638,10 +768,11 @@ body.domino-dragging {
   gap: 0.5rem;
   padding: 0.45rem 0.9rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   font-size: 1.15rem;
   font-weight: 700;
+  color: #edf4f5;
 }
 
 .match-end-dot {
@@ -662,8 +793,8 @@ body.domino-dragging {
 .match-end-you {
   padding: 0.08rem 0.45rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-dim);
+  background: rgba(79, 156, 246, 0.18);
+  color: #9fd0ff;
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -681,14 +812,15 @@ body.domino-dragging {
 }
 
 .match-end-leave {
-  background: transparent;
-  border-color: rgba(255, 107, 107, 0.45);
-  color: var(--danger);
+  background: rgba(255, 107, 107, 0.06);
+  border-color: rgba(255, 107, 107, 0.35);
+  color: #f2b0b0;
 }
 
 .match-end-leave:hover:not(:disabled) {
-  background: rgba(255, 107, 107, 0.12);
-  border-color: var(--danger);
+  background: rgba(255, 107, 107, 0.14);
+  border-color: rgba(255, 107, 107, 0.6);
+  color: #ffd0d0;
 }
 
 

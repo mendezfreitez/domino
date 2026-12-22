@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { DragEvent } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, LogOut, Users } from "lucide-react";
 import {
   emitMovePlayer,
   emitStartGame,
@@ -108,14 +108,16 @@ export function Lobby({ roomId, players, playerId, error, onLeave }: LobbyProps)
   return (
     <div className="lobby">
       <header className="lobby-header">
-        <div>
-          <h2 className="lobby-title">Sala lista</h2>
+        <div className="lobby-heading">
+          <p className="lobby-eyebrow">Sala de espera</p>
+          <h2 className="lobby-title">Prepara la partida</h2>
           <p className="lobby-hint">
-            Comparte el código con 3 amigos: 2 vs 2 para comenzar
+            Comparte el código con 3 amigos para jugar 2 vs 2.
           </p>
         </div>
-        <button className="lobby-leave" onClick={onLeave}>
-          Salir
+        <button className="lobby-leave" onClick={onLeave} aria-label="Salir de la sala">
+          <LogOut size={16} aria-hidden="true" />
+          <span>Salir</span>
         </button>
       </header>
 
@@ -125,16 +127,17 @@ export function Lobby({ roomId, players, playerId, error, onLeave }: LobbyProps)
           <span className="lobby-code">{roomId}</span>
           <button
             type="button"
-            className="lobby-copy"
+            className={`lobby-copy${copied ? " copied" : ""}`}
             onClick={copyRoomCode}
             aria-label="Copiar código"
             title={copied ? "Código copiado" : "Copiar código"}
           >
-            {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            {copied ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
           </button>
         </div>
         <span className="lobby-count">
-          <b>{players.length} / {PLAYERS_PER_TEAM * TEAMS.length}</b> jugadores
+          <Users size={15} aria-hidden="true" />
+          <span><b>{players.length}</b> / {PLAYERS_PER_TEAM * TEAMS.length} jugadores</span>
         </span>
       </section>
 
