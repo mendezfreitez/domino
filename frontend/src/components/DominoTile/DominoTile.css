@@ -78,9 +78,9 @@
   box-shadow: 0 0 0 3px var(--accent-soft), 0 3px 8px rgba(0, 0, 0, 0.35);
 }
 
-.domino-tile.playable .tile-face {
+/* .domino-tile.playable .tile-face {
   stroke: var(--accent);
-}
+} */
 
 .domino-tile.drag-source {
   cursor: grab;
