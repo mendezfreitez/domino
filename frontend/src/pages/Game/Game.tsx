@@ -18,6 +18,8 @@ const ZOOM = 1.03;
 const MIN_SCALE = 0.25;
 /** Duración de la vuelta del fantasma a la mano (algo mayor que la transición CSS). */
 const DRAG_RETURN_MS = 240;
+/** Píxeles de movimiento antes de considerar el gesto como arrastre (y no click). */
+const DRAG_THRESHOLD_PX = 8;
 /**
  * Margen extra alrededor de la zona visible para aceptar el soltado.
  * Se mide en anchos de la zona: 1 = una zona más allá de su borde.
@@ -132,12 +134,18 @@ export function Game({
   onLeave,
   onStartNextRound,
 }: GameProps) {
+  // Ficha cuyo gesto está en curso (click o arrastre, aún sin decidir).
+  const [gestureTileId, setGestureTileId] = useState<string | null>(null);
+  // Ficha en arrastre real (ya superó el umbral): muestra fantasma.
   const [dragTileId, setDragTileId] = useState<string | null>(null);
   const [dragGhost, setDragGhost] = useState<{ x: number; y: number } | null>(
     null
   );
   const [dragPreview, setDragPreview] = useState<DragPreview | null>(null);
   const [dragReturning, setDragReturning] = useState<boolean>(false);
+  // Ficha elegida por click/tap (no arrastre). Queda resaltada hasta que se
+  // coloca en un costado válido o se toca otra vez.
+  const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
   const [showResult, setShowResult] = useState<boolean>(true);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState<boolean>(false);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -147,6 +155,14 @@ export function Game({
   /** Evita que los pointermove sigan moviendo el fantasma mientras vuelve. */
   const dragReturningRef = useRef<boolean>(false);
   const returnTimerRef = useRef<number | null>(null);
+  /** Gesto en curso que aún no se decide si es click o arrastre. */
+  const pendingDragRef = useRef<{
+    tileId: string;
+    startX: number;
+    startY: number;
+  } | null>(null);
+  /** Verdadero cuando el gesto ya superó el umbral y es un arrastre real. */
+  const isRealDragRef = useRef<boolean>(false);
   const rotated = useRotatedMode();
 
   useLayoutEffect(() => {
@@ -218,8 +234,12 @@ export function Game({
   const handleDrop = (tileId: string, side: "left" | "right") => {
     const tile = state.yourHand.find((t) => t.id === tileId);
     cancelReturnAnimation();
+    pendingDragRef.current = null;
+    isRealDragRef.current = false;
+    setGestureTileId(null);
     setDragTileId(null);
     setDragPreview(null);
+    setSelectedTileId(null);
     if (!tile) return;
     const valid =
       side === "left"
@@ -233,11 +253,24 @@ export function Game({
     onPlayTile(tileId, side);
   };
 
-  // Arrastre: pointerdown inicia en la ficha, pointermove mueve el fantasma y
-  // pointerup resuelve la ficha con elementFromPoint sobre [data-drop-side].
-  // Se usan Pointer Events (no mouse) para que el gesto funcione con el dedo;
-  // `touch-action: none` en las fichas de la mano impide que el navegador se
-  // lleve el gesto (sin eso, el scroll dispararía `pointercancel` a mitad).
+  // Si la ficha seleccionada ya no está en mano (cambió la ronda/estado), se limpia.
+  useEffect(() => {
+    if (selectedTileId && !state.yourHand.some((t) => t.id === selectedTileId)) {
+      setSelectedTileId(null);
+    }
+  }, [state.yourHand, selectedTileId]);
+
+  // Al dejar de ser tu turno o terminar la partida, se limpia la selección.
+  useEffect(() => {
+    if (!isYourTurn || state.status !== "playing") {
+      setSelectedTileId(null);
+    }
+  }, [isYourTurn, state.status]);
+
+  // Gesto sobre una ficha: pointerdown guarda el inicio; si el puntero se mueve
+  // más de DRAG_THRESHOLD_PX se convierte en arrastre (fantasma + drop); si se
+  // suelta sin superar el umbral, se interpreta como click/tap y solo selecciona
+  // la ficha. Así conviven arrastrar y hacer click para colocar por costado.
   const latestDrag = useRef({
     tileId: null as string | null,
     yourHand: state.yourHand,
@@ -245,22 +278,37 @@ export function Game({
     boardRight,
     onPlayTile,
   });
-  latestDrag.current.tileId = dragTileId;
+  latestDrag.current.tileId = gestureTileId;
   latestDrag.current.yourHand = state.yourHand;
   latestDrag.current.boardLeft = boardLeft;
   latestDrag.current.boardRight = boardRight;
   latestDrag.current.onPlayTile = onPlayTile;
 
   useEffect(() => {
-    if (!dragTileId) return;
+    if (!gestureTileId) return;
     document.body.classList.add("domino-dragging");
 
     const onMove = (event: globalThis.PointerEvent) => {
       if (dragReturningRef.current) return;
+      const pending = pendingDragRef.current;
+      const current = latestDrag.current;
+
+      // Aún no es arrastre: solo se activa si supera el umbral (si no, es click).
+      if (!isRealDragRef.current) {
+        if (!pending) return;
+        const dx = event.clientX - pending.startX;
+        const dy = event.clientY - pending.startY;
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+        isRealDragRef.current = true;
+        setSelectedTileId(null);
+        setDragTileId(pending.tileId);
+        // cae a la lógica de arrastre real con este mismo evento
+      }
+
+      if (!isRealDragRef.current) return;
       event.preventDefault();
       setDragGhost({ x: event.clientX, y: event.clientY });
 
-      const current = latestDrag.current;
       const tile = current.tileId
         ? current.yourHand.find((t) => t.id === current.tileId) ?? null
         : null;
@@ -310,6 +358,9 @@ export function Game({
 
     const finishDrag = () => {
       dragReturningRef.current = false;
+      isRealDragRef.current = false;
+      pendingDragRef.current = null;
+      setGestureTileId(null);
       setDragTileId(null);
       setDragGhost(null);
       setDragPreview(null);
@@ -358,6 +409,17 @@ export function Game({
       if (dragReturningRef.current) return;
       const current = latestDrag.current;
       const tileId = current.tileId;
+
+      // Gesto corto (sin superar umbral): es un click/tap -> seleccionar ficha.
+      if (!isRealDragRef.current) {
+        if (tileId) {
+          setSelectedTileId((prev) => (prev === tileId ? null : tileId));
+        }
+        pendingDragRef.current = null;
+        setGestureTileId(null);
+        return;
+      }
+
       const zone = findDropZone(event.clientX, event.clientY);
 
       if (zone && tileId) {
@@ -375,6 +437,7 @@ export function Game({
           if (valid) {
             current.onPlayTile(tileId, side);
             finishDrag();
+            setSelectedTileId(null);
             return;
           }
         }
@@ -385,6 +448,12 @@ export function Game({
 
     const onLeave = () => {
       if (dragReturningRef.current) return;
+      if (!isRealDragRef.current) {
+        // Gesto cancelado antes de ser arrastre: no seleccionar.
+        pendingDragRef.current = null;
+        setGestureTileId(null);
+        return;
+      }
       finishDrag();
     };
 
@@ -399,7 +468,7 @@ export function Game({
       window.removeEventListener("pointercancel", onUp);
       document.removeEventListener("mouseleave", onLeave);
     };
-  }, [dragTileId]);
+  }, [gestureTileId]);
 
   const handleTilePointerDown = (
     tileId: string,
@@ -409,22 +478,31 @@ export function Game({
     if (state.status !== "playing" || !isYourTurn) return;
     event.preventDefault();
     cancelReturnAnimation();
-    setDragTileId(tileId);
+    // No iniciamos arrastre todavía: guardamos el inicio y decidimos en
+    // pointermove/pointerup si es un click (selección) o un arrastre real.
+    pendingDragRef.current = { tileId, startX: event.clientX, startY: event.clientY };
+    isRealDragRef.current = false;
+    setGestureTileId(tileId);
+    setDragTileId(null);
     setDragPreview(null);
-    setDragGhost({ x: event.clientX, y: event.clientY });
+    setDragGhost(null);
   };
 
+  // Ficha activa: la que se arrastra, o la seleccionada por click.
   const dragTile = state.yourHand.find((t) => t.id === dragTileId) ?? null;
+  const selectedTile = state.yourHand.find((t) => t.id === selectedTileId) ?? null;
+  const activeTile = dragTile ?? selectedTile;
+  const activeTileId = dragTileId ?? selectedTileId;
   const dropLeftValid =
-    dragTile !== null &&
+    activeTile !== null &&
     (boardLeft === null ||
-      dragTile.left === boardLeft ||
-      dragTile.right === boardLeft);
+      activeTile.left === boardLeft ||
+      activeTile.right === boardLeft);
   const dropRightValid =
-    dragTile !== null &&
+    activeTile !== null &&
     (boardRight === null ||
-      dragTile.left === boardRight ||
-      dragTile.right === boardRight);
+      activeTile.left === boardRight ||
+      activeTile.right === boardRight);
 
   // El fantasma usa la orientación prevista por el tablero cuando el puntero
   // está dentro del área soltable de una zona válida. En móvil rotado se adapta
@@ -684,8 +762,9 @@ const estadoPartida = (state: any) => {
               <Board
                 tiles={state.board}
                 anchorId={state.boardAnchorId}
-                dragTileId={dragTileId}
-                dragTile={dragTile}
+                activeTileId={activeTileId}
+                clickTileId={selectedTileId}
+                dragTile={activeTile}
                 dropLeftValid={dropLeftValid}
                 dropRightValid={dropRightValid}
                 onDropTile={handleDrop}
@@ -893,6 +972,7 @@ const estadoPartida = (state: any) => {
             <PlayerHand
               tiles={state.yourHand}
               draggingTileId={dragTileId}
+              selectedTileId={selectedTileId}
               isYourTurn={isYourTurn}
               playableIds={playableIds}
               onTilePointerDown={handleTilePointerDown}

@@ -122,8 +122,11 @@ interface BoardProps {
    * fichas colocadas a la izquierda se recolocarían.
    */
   anchorId: string | null;
-  dragTileId: string | null;
-  /** Ficha que se está arrastrando, para previsualizar su orientación al soltar. */
+  /** Id de la ficha activa (arrastrada o seleccionada por click) para mostrar zonas. */
+  activeTileId: string | null;
+  /** Id de ficha seleccionada por click (no arrastre) para colocar con un click en el costado. */
+  clickTileId: string | null;
+  /** Ficha activa, para previsualizar su orientación al soltar/colocar. */
   dragTile: Tile | null;
   dropLeftValid: boolean;
   dropRightValid: boolean;
@@ -135,6 +138,8 @@ interface BoardProps {
 
 function dropHandlers(
   side: Side,
+  clickTileId: string | null,
+  canDrop: boolean,
   onDropTile: BoardProps["onDropTile"]
 ) {
   return {
@@ -146,6 +151,11 @@ function dropHandlers(
       event.preventDefault();
       const tileId = event.dataTransfer.getData("text/plain");
       if (tileId) onDropTile(tileId, side);
+    },
+    // Click/tap: coloca la ficha seleccionada (no arrastrada) en este costado.
+    onClick: () => {
+      if (!canDrop || !clickTileId) return;
+      onDropTile(clickTileId, side);
     },
   };
 }
@@ -191,7 +201,8 @@ function toResolvedFrame(
 export function Board({
   tiles,
   anchorId,
-  dragTileId,
+  activeTileId,
+  clickTileId,
   dragTile,
   dropLeftValid,
   dropRightValid,
@@ -421,7 +432,7 @@ export function Board({
     }
   }, [layout, frame, leftZone, rightZone]);
 
-  const pickingUp = dragTileId !== null;
+  const pickingUp = activeTileId !== null;
   const zoneClass = (valid: boolean) =>
     `board-drop${pickingUp ? ` visible ${valid ? "active" : "blocked"}` : ""}`;
 
@@ -429,10 +440,10 @@ export function Board({
     return (
       <div
         ref={boardRef}
-        className={`board board-empty${dragTileId ? " drop-active" : ""}`}
+        className={`board board-empty${activeTileId ? " drop-active" : ""}`}
         style={{ "--board-tile-h": `${frame.tileH}px` } as CSSProperties}
         data-drop-side="left"
-        {...dropHandlers("left", onDropTile)}
+        {...dropHandlers("left", clickTileId, dropLeftValid, onDropTile)}
       >
         <p>
           Esperando a que <strong>{starterName}</strong> coloque la primera
@@ -488,7 +499,7 @@ export function Board({
             data-drop-orientation={leftPreview?.orientation}
             data-drop-display-left={leftPreview?.displayLeft}
             data-drop-display-right={leftPreview?.displayRight}
-            {...dropHandlers("left", onDropTile)}
+            {...dropHandlers("left", clickTileId, dropLeftValid, onDropTile)}
           />
         ) : null}
         {layout.placements.map((p) => (
@@ -521,7 +532,7 @@ export function Board({
             data-drop-orientation={rightPreview?.orientation}
             data-drop-display-left={rightPreview?.displayLeft}
             data-drop-display-right={rightPreview?.displayRight}
-            {...dropHandlers("right", onDropTile)}
+            {...dropHandlers("right", clickTileId, dropRightValid, onDropTile)}
           />
         ) : null}
         <div style={{ height: '66px', position: 'fixed', bottom: '37%', left: '35%', fontSize: '2.7rem', fontWeight: '700', opacity: '.7', width: '700px', textAlign: 'center' }}>

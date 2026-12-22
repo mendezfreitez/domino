@@ -32,3 +32,13 @@
   visibility: hidden;
   pointer-events: none;
 }
+
+/* Ficha seleccionada por click/tap: queda resaltada para colocarla en un costado. */
+.player-hand .tile-selected {
+  transform: translateY(-10px);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+
+.player-hand .tile-selected .tile-face {
+  stroke: var(--accent);
+}
