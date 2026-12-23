@@ -67,7 +67,7 @@
 }
 
 .home-create {
-  width: 100%;
+  width: 100% !important;
   padding: 0.9rem 1.25rem;
   font-size: 1rem;
 }
