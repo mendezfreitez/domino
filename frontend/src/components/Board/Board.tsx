@@ -535,7 +535,7 @@ export function Board({
             {...dropHandlers("right", clickTileId, dropRightValid, onDropTile)}
           />
         ) : null}
-        <div style={{ height: '66px', position: 'fixed', bottom: '37%', left: '35%', fontSize: '2.7rem', fontWeight: '700', opacity: '.7', width: '700px', textAlign: 'center' }}>
+        <div style={{ height: '66px', position: 'fixed', bottom: '39%', left: '35%', fontSize: '2.7rem', fontWeight: '700', opacity: '.7', width: '700px', textAlign: 'center' }}>
           {estadoPartida}
         </div>
       </div>

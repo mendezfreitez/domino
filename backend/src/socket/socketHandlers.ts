@@ -28,6 +28,31 @@ export function registerSocketHandlers(
   roomManager: RoomManager
 ): void {
   const locks = new RoomLocks();
+  /**
+   * Jugadores que perdieron el socket estando en la sala. Se borra al volver:
+   * permite bloquear la partida sin confundir a quien aún no se ha conectado
+   * tras recuperar una sala desde SQLite.
+   */
+  const disconnectedByRoom = new Map<string, Set<string>>();
+
+  const markDisconnected = (roomId: string, playerId: string): void => {
+    let set = disconnectedByRoom.get(roomId);
+    if (!set) {
+      set = new Set();
+      disconnectedByRoom.set(roomId, set);
+    }
+    set.add(playerId);
+  };
+
+  const markReconnected = (roomId: string, playerId: string): void => {
+    const set = disconnectedByRoom.get(roomId);
+    if (!set) return;
+    set.delete(playerId);
+    if (set.size === 0) disconnectedByRoom.delete(roomId);
+  };
+
+  const isBlockedByDisconnect = (roomId: string): boolean =>
+    (disconnectedByRoom.get(roomId)?.size ?? 0) > 0;
 
   const roomContext = (room: Room) => ({
     connectedPlayerIds: connectedIdsOf(room),
@@ -201,6 +226,7 @@ export function registerSocketHandlers(
     const bindSession = (room: Room, playerId: string): void => {
       session.playerId = playerId;
       session.roomId = room.roomId;
+      markReconnected(room.roomId, playerId);
       roomManager.markConnected(room, playerId);
       socket.join(room.roomId);
       socket.join(playerId);
@@ -335,6 +361,12 @@ export function registerSocketHandlers(
         });
         return;
       }
+      if (isBlockedByDisconnect(roomId)) {
+        socket.emit("invalid_move", {
+          message: "Espera a que vuelva el jugador desconectado.",
+        });
+        return;
+      }
 
       startGame(room);
     });
@@ -401,6 +433,13 @@ export function registerSocketHandlers(
       if (!room || !room.game) return;
       const game = room.game;
 
+      if (isBlockedByDisconnect(roomId)) {
+        socket.emit("invalid_move", {
+          message: "Espera a que vuelva el jugador desconectado.",
+        });
+        return;
+      }
+
       const data = payload as { tileId?: string; side?: string } | null;
       const tileId = data?.tileId ?? "";
       const side =
@@ -439,6 +478,12 @@ export function registerSocketHandlers(
       if (!room || !room.game) return;
       const game = room.game;
 
+      if (isBlockedByDisconnect(roomId)) {
+        socket.emit("invalid_move", {
+          message: "Espera a que vuelva el jugador desconectado.",
+        });
+        return;
+      }
       if (game.state.status !== "playing") {
         socket.emit("invalid_move", { message: "La partida no está en curso." });
         return;
@@ -483,6 +528,13 @@ export function registerSocketHandlers(
       if (!room || !room.game) return;
       const game = room.game;
 
+      if (isBlockedByDisconnect(roomId)) {
+        socket.emit("invalid_move", {
+          message: "Espera a que vuelva el jugador desconectado.",
+        });
+        return;
+      }
+
       void locks.run(room.roomId, () => {
         if (game.state.status !== "round-over") {
           socket.emit("invalid_move", {
@@ -519,6 +571,7 @@ export function registerSocketHandlers(
       if (!roomId || !playerId) return;
       session.playerId = null;
       session.roomId = null;
+      markReconnected(roomId, playerId);
       socket.leave(roomId);
       socket.leave(playerId);
       applyLeave(roomId, playerId, true);
@@ -543,6 +596,7 @@ export function registerSocketHandlers(
 
       // Cerrar/recargar la página no es abandono: el jugador sigue en la partida
       // y se espera indefinidamente a que vuelva (puede reconectar con su sesión).
+      markDisconnected(roomId, playerId);
       socket.to(roomId).emit("player_disconnected", { playerId });
       emitRoomUpdated(room);
       broadcastGameState(room);

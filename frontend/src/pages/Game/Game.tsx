@@ -119,6 +119,8 @@ interface GameProps {
   result: GameFinishedPayload | null;
   error: string | null;
   lastPass: { playerId: string; name: string } | null;
+  /** Jugadores que perdieron la conexión: la partida queda inhabilitada. */
+  disconnectedNames: string[];
   onPlayTile: (tileId: string, side: "left" | "right") => void;
   onPass: () => void;
   onLeave: () => void;
@@ -130,6 +132,7 @@ export function Game({
   result,
   error,
   lastPass,
+  disconnectedNames,
   onPlayTile,
   onPass,
   onLeave,
@@ -196,8 +199,11 @@ export function Game({
   );
 
   const youId = state.yourPlayerId;
+  const waitingForReconnect = disconnectedNames.length > 0;
   const isYourTurn =
-    state.status === "playing" && state.currentPlayer === youId;
+    state.status === "playing" &&
+    state.currentPlayer === youId &&
+    !waitingForReconnect;
   const mustPass = isYourTurn && state.mustPass;
 
   const boardLeft = state.board.length ? state.board[0].left : null;
@@ -207,7 +213,7 @@ export function Game({
 
   const playableIds = useMemo(() => {
     const ids = new Set<string>();
-    if (state.status !== "playing") return ids;
+    if (state.status !== "playing" || waitingForReconnect) return ids;
     for (const tile of state.yourHand) {
       if (boardLeft === null || boardRight === null) {
         ids.add(tile.id);
@@ -221,7 +227,7 @@ export function Game({
       }
     }
     return ids;
-  }, [state.yourHand, state.status, boardLeft, boardRight]);
+  }, [state.yourHand, state.status, boardLeft, boardRight, waitingForReconnect]);
 
   const cancelReturnAnimation = () => {
     if (returnTimerRef.current !== null) {
@@ -233,6 +239,7 @@ export function Game({
   };
 
   const handleDrop = (tileId: string, side: "left" | "right") => {
+    if (waitingForReconnect) return;
     const tile = state.yourHand.find((t) => t.id === tileId);
     cancelReturnAnimation();
     pendingDragRef.current = null;
@@ -684,6 +691,21 @@ export function Game({
     }
   }, [state.status, state.roundNumber]);
 
+  // Si alguien se desconecta a mitad de un gesto, se cancela cualquier ficha
+  // seleccionada o en arrastre para que la mesa quede completamente inactiva.
+  useEffect(() => {
+    if (waitingForReconnect) {
+      cancelReturnAnimation();
+      pendingDragRef.current = null;
+      isRealDragRef.current = false;
+      setGestureTileId(null);
+      setDragTileId(null);
+      setDragGhost(null);
+      setDragPreview(null);
+      setSelectedTileId(null);
+    }
+  }, [waitingForReconnect]);
+
 
 const estadoPartida = (state: any) => {
   return(
@@ -691,11 +713,13 @@ const estadoPartida = (state: any) => {
                 ? state.matchWinnerTeam !== null
                   ? `Partida terminada — gana ${teamName(state.matchWinnerTeam)}`
                   : "Partida terminada"
-                : isRoundOver
-                  ? `Ronda ${state.roundNumber} terminada`
-                  : isYourTurn
-                    ? "Es tu turno"
-                    : `Turno de ${currentPlayer?.name ?? "…"}`
+                : waitingForReconnect
+                  ? `Esperando a que ${disconnectedNames.join(", ")} vuelva${disconnectedNames.length > 1 ? "n" : ""}…`
+                  : isRoundOver
+                    ? `Ronda ${state.roundNumber} terminada`
+                    : isYourTurn
+                      ? "Es tu turno"
+                      : `Turno de ${currentPlayer?.name ?? "…"}`
   )
 }
 
@@ -765,11 +789,11 @@ const estadoPartida = (state: any) => {
               <Board
                 tiles={state.board}
                 anchorId={state.boardAnchorId}
-                activeTileId={activeTileId}
-                clickTileId={selectedTileId}
-                dragTile={activeTile}
-                dropLeftValid={dropLeftValid}
-                dropRightValid={dropRightValid}
+                activeTileId={waitingForReconnect ? null : activeTileId}
+                clickTileId={waitingForReconnect ? null : selectedTileId}
+                dragTile={waitingForReconnect ? null : activeTile}
+                dropLeftValid={waitingForReconnect ? false : dropLeftValid}
+                dropRightValid={waitingForReconnect ? false : dropRightValid}
                 onDropTile={handleDrop}
                 estadoPartida={estadoPartida(state)}
                 starterName={currentPlayer?.name ?? "el jugador inicial"}
@@ -943,7 +967,11 @@ const estadoPartida = (state: any) => {
                 </ul>
 
                 {isRoundOver ? (
-                  <button className="primary" onClick={onStartNextRound}>
+                  <button
+                    className="primary"
+                    onClick={onStartNextRound}
+                    disabled={waitingForReconnect}
+                  >
                     Siguiente ronda
                   </button>
                 ) : (

@@ -75,8 +75,8 @@ body {
 
 button:not(.domino-tile) {
   font-family: inherit;
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.2rem;
+  font-weight: 500;
   line-height: 1.2;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -90,6 +90,7 @@ button:not(.domino-tile) {
   width: 100%;
   display: flex;
   justify-content: center;
+  align-items: center;
 }
 
 button:not(.domino-tile):hover:not(:disabled) {
@@ -186,7 +187,7 @@ input[type="text"]:focus {
   top: 14%;
   left: 50%;
   transform: translate(-50%, -50%);
-  z-index: 60;
+  z-index: 80;
   max-width: min(88vw, 520px);
   background: rgba(24, 40, 43, 0.96);
   border: 1px solid var(--border-strong);

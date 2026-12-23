@@ -716,6 +716,32 @@ async function main(): Promise<void> {
       "los demás ven que ese jugador está sin conexión"
     );
 
+    // Mientras falta un jugador, la partida queda inhabilitada: ninguna jugada
+    // del turno actual se aplica.
+    const activeTurnClient = gClients.find(
+      (s) => s.state?.currentPlayer === s.playerId && s.client.connected
+    );
+    const boardWhileDisconnected = gClients[0].state!.board.length;
+    const moveWhileDisconnected = activeTurnClient?.state
+      ? pickPlayable(activeTurnClient.state)
+      : null;
+    if (activeTurnClient && moveWhileDisconnected) {
+      const rejected = onceEvent<{ message: string }>(
+        activeTurnClient.client,
+        "invalid_move"
+      );
+      activeTurnClient.client.emit("play_tile", moveWhileDisconnected);
+      const error = await rejected;
+      assert(
+        error.message.includes("desconectado"),
+        "el servidor rechaza jugadas hasta que vuelva el jugador"
+      );
+      assert(
+        gClients[0].state?.board.length === boardWhileDisconnected,
+        "el tablero no cambia mientras la partida está inhabilitada"
+      );
+    }
+
     // Regreso: vuelve a la partida con su mano intacta.
     const gBack = await connectClient(waitBackend.url);
     const gResumedState = { current: null as GameStateForPlayer | null };
@@ -741,6 +767,34 @@ async function main(): Promise<void> {
       ),
       "los demás vuelven a verlo conectado"
     );
+
+    // Con todos de vuelta, la partida se habilita de nuevo.
+    const candidates = [
+      ...gClients
+        .filter((s) => s.client.connected)
+        .map((s) => ({ client: s.client, state: s.state, playerId: s.playerId })),
+      {
+        client: gBack,
+        state: gResumedState.current,
+        playerId: gClients[1].playerId,
+      },
+    ];
+    const enabledTurnClient = candidates.find(
+      (s) => s.state?.currentPlayer === s.playerId
+    );
+    const resumedPlay = enabledTurnClient?.state
+      ? pickPlayable(enabledTurnClient.state)
+      : null;
+    if (enabledTurnClient && resumedPlay) {
+      enabledTurnClient.client.emit("play_tile", resumedPlay);
+      assert(
+        await waitFor(
+          () => (gClients[0].state?.board.length ?? 0) > boardWhileDisconnected,
+          3000
+        ),
+        "al volver el jugador, la partida vuelve a aceptar jugadas"
+      );
+    }
 
     // Otro corte prolongado tampoco expulsa ni termina la partida.
     gBack.disconnect();

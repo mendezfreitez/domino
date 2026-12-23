@@ -42,6 +42,8 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [online, setOnline] = useState(() => socket.connected);
   const [notice, setNotice] = useState<string | null>(null);
+  /** Nombres de los jugadores desconectados: la mesa se inhabilita hasta que vuelvan. */
+  const [disconnectedNames, setDisconnectedNames] = useState<string[]>([]);
   const [lastPass, setLastPass] = useState<{
     playerId: string;
     name: string;
@@ -70,6 +72,7 @@ export default function App() {
       noticeTimer.current = null;
     }
     disconnectedRef.current.clear();
+    setDisconnectedNames([]);
     setNotice(null);
   };
 
@@ -100,7 +103,15 @@ export default function App() {
 
     const syncDisconnectNotice = (): boolean => {
       const names = Array.from(disconnectedRef.current.values());
-      if (names.length === 0) return false;
+      setDisconnectedNames(names);
+      if (noticeTimer.current) {
+        window.clearTimeout(noticeTimer.current);
+        noticeTimer.current = null;
+      }
+      if (names.length === 0) {
+        setNotice(null);
+        return false;
+      }
       const text =
         names.length === 1
           ? `${names[0]} perdió la conexión.`
@@ -150,9 +161,15 @@ export default function App() {
       sessionRef.current = session;
       saveSession(session);
       disconnectedRef.current.clear();
-      const connected = new Set(data.connectedPlayerIds);
-      for (const p of data.players) {
-        if (!connected.has(p.id)) disconnectedRef.current.set(p.id, p.name);
+      // Al reanudar desde memoria el servidor sigue vivo: quien no figure en
+      // `connectedPlayerIds` se ha desconectado de verdad. Si la sala se cargó
+      // desde SQLite tras un reinicio, aún no han vuelto todos los jugadores,
+      // pero eso no es una pérdida de conexión.
+      if (data.recoveredFrom === "memory") {
+        const connected = new Set(data.connectedPlayerIds);
+        for (const p of data.players) {
+          if (!connected.has(p.id)) disconnectedRef.current.set(p.id, p.name);
+        }
       }
       syncDisconnectNotice();
       setRoomId(data.roomId);
@@ -363,6 +380,7 @@ export default function App() {
           result={gameResult}
           error={error}
           lastPass={lastPass}
+          disconnectedNames={disconnectedNames}
           onPlayTile={handlePlayTile}
           onPass={handlePass}
           onLeave={handleLeave}
