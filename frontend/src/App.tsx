@@ -10,7 +10,6 @@ import {
   emitStartNextRound,
   socket,
 } from "./services/socket";
-import { playDominoPlaceSound } from "./services/sound";
 import {
   clearSession,
   loadPlayerName,
@@ -246,18 +245,12 @@ export default function App() {
      * para no pintar un tablero que el servidor ya superó.
      */
     const onGameUpdated = (state: PublicGameState) => {
-      let placed = false;
       setGameState((current) => {
         if (!current || current.roomId !== state.roomId) return state;
         // Una revisión igual solo puede ser el mismo estado reenviado (por
         // ejemplo al reconectar) y se acepta; una menor, no.
-        if (state.revision < current.revision) return current;
-        // Suena solo cuando entra una ficha nueva al tablero (no en recargas
-        // ni en cambios de estado que no añaden ficha).
-        placed = state.board.length > current.board.length;
-        return state;
+        return state.revision < current.revision ? current : state;
       });
-      if (placed) playDominoPlaceSound();
     };
 
     const onGameFinished = (data: GameFinishedPayload) => {
