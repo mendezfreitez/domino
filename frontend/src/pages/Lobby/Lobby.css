@@ -322,5 +322,8 @@
   }
   .lobby-start {
     width: 100%;
+    font-size: 1rem;
+    padding: 0.85rem 1.25rem;
+    min-height: 48px;
   }
 }

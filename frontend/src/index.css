@@ -204,34 +204,32 @@ input[type="text"]:focus {
 
 
 @media (max-width: 640px) {
-  .game-table {
-    grid-template-columns: minmax(60px, 70px) minmax(0, 1fr) minmax(60px, 70px);
-  }
-
-  .pass-modal,
-  .reveal-modal {
+  /* La mesa de juego usa un stage escalado/rotado en móvil: los tamaños grandes
+     compensan el zoom. Se limitan al contexto .game para no afectar Home/Lobby. */
+  .game .pass-modal,
+  .game .reveal-modal {
     padding: 1.8rem 2.25rem;
     border-radius: 30px;
   }
 
-  .pass-modal p,
-  .reveal-title {
+  .game .pass-modal p,
+  .game .reveal-title {
     font-size: 2.8rem !important;
   }
 
-  .reveal-subtitle > div {
+  .game .reveal-subtitle > div {
     font-size: 2.6rem !important;
     padding: 0.5rem 0;
   }
 
-  button.primary:not(.domino-tile) {
+  .game button.primary:not(.domino-tile) {
     font-size: 2.6rem;
     padding: 1rem 3rem;
     border-radius: 20px;
   }
 
-  .pass-modal button,
-  .reveal-modal button {
+  .game .pass-modal button,
+  .game .reveal-modal button {
     padding: 1rem 3rem !important;
   }
 }

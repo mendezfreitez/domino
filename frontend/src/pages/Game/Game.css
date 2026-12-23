@@ -380,9 +380,10 @@
 
 .pass-modal button,
 .reveal-modal button {
-  font-size: 1.8rem !important;
-  padding: 0.7rem 2.35rem !important;
+  font-size: 1.8rem;
+  padding: 0.7rem 2.35rem;
   border-radius: 14px;
+  min-height: 52px;
 }
 
 .pass-modal p {
@@ -444,8 +445,8 @@
 }
 
 .leave-confirm-actions > button {
-  padding: 0.6rem 1.6rem !important;
-  font-size: 1.45rem !important;
+  padding: 0.6rem 1.6rem;
+  font-size: 1.45rem;
 }
 
 /* Resultado por abandono: no se revelan fichas, solo quién se fue y qué
@@ -826,15 +827,8 @@ body.domino-dragging {
 
 
 @media (max-width: 640px) {
+  /* La mesa usa layout fijo escalado; estos ajustes son solo para el juego. */
   .game-table {
     grid-template-columns: minmax(60px, 70px) minmax(0, 1fr) minmax(60px, 70px);
-  }
-
-  .pass-modal p {
-    font-size: 2rem;
-  }
-
-  button.primary {
-    font-size: 2rem;
   }
 }

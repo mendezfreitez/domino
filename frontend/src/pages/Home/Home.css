@@ -151,4 +151,10 @@
   .home-join-btn {
     width: 100%;
   }
+  .home-create,
+  .home-join-btn {
+    font-size: 1rem;
+    padding: 0.8rem 1rem;
+    min-height: 48px;
+  }
 }
