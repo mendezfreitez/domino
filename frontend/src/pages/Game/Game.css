@@ -313,11 +313,11 @@
   align-items: center;
   justify-content: center;
   padding: 1.25rem;
-  background: radial-gradient(
+  /* background: radial-gradient(
     circle at 50% 45%,
     rgba(10, 26, 28, 0.6) 0%,
     rgba(3, 9, 11, 0.82) 100%
-  );
+  ); */
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
