@@ -87,7 +87,6 @@ export interface ResumeFailedPayload {
 
 export interface PlayerDisconnectedPayload {
   playerId: string;
-  graceMs: number;
 }
 
 export interface PlayerReconnectedPayload {

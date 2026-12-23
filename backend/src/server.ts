@@ -3,18 +3,13 @@ import { resolve } from "node:path";
 import { Server } from "socket.io";
 import { GameRepository } from "./persistence/GameRepository.js";
 import { RoomManager } from "./rooms/RoomManager.js";
-import {
-  DEFAULT_DISCONNECT_GRACE_MS,
-  registerSocketHandlers,
-} from "./socket/socketHandlers.js";
+import { registerSocketHandlers } from "./socket/socketHandlers.js";
 
 /** Configuración del servidor, toda ella por variables de entorno. */
 export interface ServerConfig {
   port: number;
   /** Ruta del fichero SQLite, o null para jugar solo en memoria. */
   databasePath: string | null;
-  /** Cuánto se espera a un jugador desconectado antes de darlo por ajeno. */
-  disconnectGraceMs: number;
 }
 
 export function loadConfig(
@@ -23,14 +18,12 @@ export function loadConfig(
   const port = Number(env.PORT ?? 3001);
   const persistenceEnabled = (env.PERSISTENCE ?? "true") !== "false";
   const rawPath = env.DB_PATH?.trim();
-  const grace = Number(env.RECONNECT_GRACE_MS ?? DEFAULT_DISCONNECT_GRACE_MS);
 
   return {
     port: Number.isFinite(port) ? port : 3001,
     databasePath: persistenceEnabled
       ? resolve(rawPath && rawPath.length > 0 ? rawPath : "data/domino.db")
       : null,
-    disconnectGraceMs: Number.isFinite(grace) ? Math.max(0, grace) : DEFAULT_DISCONNECT_GRACE_MS,
   };
 }
 
@@ -55,9 +48,7 @@ const io = new Server(httpServer, {
 
 const roomManager = new RoomManager(repository);
 
-registerSocketHandlers(io, roomManager, {
-  disconnectGraceMs: config.disconnectGraceMs,
-});
+registerSocketHandlers(io, roomManager);
 
 httpServer.listen(config.port, () => {
   console.log(`Servidor de dominó escuchando en http://localhost:${config.port}`);
@@ -76,9 +67,6 @@ httpServer.listen(config.port, () => {
         "Las partidas se pierden al reiniciar el servidor."
     );
   }
-  console.log(
-    `Ventana de reconexión: ${config.disconnectGraceMs} ms antes de dar por abandonado a un jugador.`
-  );
 });
 
 function shutdown(): void {

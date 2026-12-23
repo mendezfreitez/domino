@@ -8,8 +8,6 @@ import { registerSocketHandlers } from "./socketHandlers.js";
 
 const PORT = 3101;
 const URL = `http://localhost:${PORT}`;
-const LEAVE_PORT = 3102;
-const LEAVE_URL = `http://localhost:${LEAVE_PORT}`;
 
 let passed = 0;
 let failed = 0;
@@ -98,17 +96,6 @@ async function main(): Promise<void> {
   const roomManager = new RoomManager(repository);
   registerSocketHandlers(io, roomManager);
   await new Promise<void>((resolve) => httpServer.listen(PORT, resolve));
-
-  // Servidor auxiliar sin ventana de gracia, para comprobar el abandono
-  // inmediato sin esperar al plazo de reconexión del servidor principal.
-  const leaveHttpServer = createServer();
-  const leaveIo = new Server(leaveHttpServer, { cors: { origin: "*" } });
-  registerSocketHandlers(
-    leaveIo,
-    new RoomManager(new GameRepository({ path: ":memory:" })),
-    { disconnectGraceMs: 0 }
-  );
-  await new Promise<void>((resolve) => leaveHttpServer.listen(LEAVE_PORT, resolve));
 
   const sessions: TestClient[] = [];
 
@@ -424,14 +411,14 @@ async function main(): Promise<void> {
       "todos los jugadores ven exactamente el mismo tablero"
     );
 
-    console.log("--- El jugador que dejó la partida finaliza el juego ---");
+    console.log("--- Abandonar explícitamente finaliza el juego ---");
 
     const sessionsBefore = sessions.map((s) => s.client.id);
     // Jugar una partida nueva en otra sala para probar player_left
-    const x1 = await connectClient(LEAVE_URL);
-    const x2 = await connectClient(LEAVE_URL);
-    const x3 = await connectClient(LEAVE_URL);
-    const x4 = await connectClient(LEAVE_URL);
+    const x1 = await connectClient(URL);
+    const x2 = await connectClient(URL);
+    const x3 = await connectClient(URL);
+    const x4 = await connectClient(URL);
 
     const created2 = (await new Promise((resolve) => {
       x1.once("room_created", resolve as never);
@@ -451,11 +438,12 @@ async function main(): Promise<void> {
     await started2;
 
     const leftPromise = onceEvent(x3, "game_finished");
-    x1.disconnect();
+    x1.emit("leave_game");
     await leftPromise;
 
-    assert(true, "game_finished llega cuando un jugador se desconecta");
+    assert(true, "game_finished llega cuando un jugador abandona explícitamente");
 
+    x1.close();
     x2.close();
     x3.close();
     x4.close();
@@ -466,15 +454,10 @@ async function main(): Promise<void> {
     for (const s of sessions) s.client.close();
   } finally {
     io.close();
-    leaveIo.close();
     repository.close();
     await new Promise<void>((resolve) => {
       httpServer.closeAllConnections();
       httpServer.close(() => resolve());
-    });
-    await new Promise<void>((resolve) => {
-      leaveHttpServer.closeAllConnections();
-      leaveHttpServer.close(() => resolve());
     });
   }
 

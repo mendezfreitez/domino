@@ -10,18 +10,6 @@ interface SocketSession {
   roomId: string | null;
 }
 
-export interface SocketHandlerOptions {
-  /**
-   * Tiempo que un jugador puede estar desconectado sin que se le considere
-   * fuera de la partida. Es la ventana de reconexión: recargar la página o
-   * perder cobertura no debe terminar el juego. Cumplido el plazo, el abandono
-   * se aplica como antes. 0 desactiva la ventana (abandono inmediato).
-   */
-  disconnectGraceMs?: number;
-}
-
-export const DEFAULT_DISCONNECT_GRACE_MS = 45_000;
-
 /**
  * Error de negocio: la jugada se rechaza por las reglas, no por un fallo de
  * persistencia. Sirve para distinguir "no era una jugada válida" de "no se pudo
@@ -37,24 +25,9 @@ function connectedIdsOf(room: Room): string[] {
 
 export function registerSocketHandlers(
   io: Server,
-  roomManager: RoomManager,
-  options: SocketHandlerOptions = {}
+  roomManager: RoomManager
 ): void {
-  const graceMs = Math.max(
-    0,
-    options.disconnectGraceMs ?? DEFAULT_DISCONNECT_GRACE_MS
-  );
   const locks = new RoomLocks();
-  /** Temporizadores de abandono pendientes, por jugador. */
-  const graceTimers = new Map<string, NodeJS.Timeout>();
-
-  const cancelGrace = (playerId: string): void => {
-    const timer = graceTimers.get(playerId);
-    if (timer) {
-      clearTimeout(timer);
-      graceTimers.delete(playerId);
-    }
-  };
 
   const roomContext = (room: Room) => ({
     connectedPlayerIds: connectedIdsOf(room),
@@ -228,7 +201,6 @@ export function registerSocketHandlers(
     const bindSession = (room: Room, playerId: string): void => {
       session.playerId = playerId;
       session.roomId = room.roomId;
-      cancelGrace(playerId);
       roomManager.markConnected(room, playerId);
       socket.join(room.roomId);
       socket.join(playerId);
@@ -541,13 +513,12 @@ export function registerSocketHandlers(
       });
     });
 
-    /** Abandono explícito: no espera la ventana de reconexión. */
+    /** Abandono explícito: termina la partida para el resto. */
     socket.on("leave_game", () => {
       const { roomId, playerId } = session;
       if (!roomId || !playerId) return;
       session.playerId = null;
       session.roomId = null;
-      cancelGrace(playerId);
       socket.leave(roomId);
       socket.leave(playerId);
       applyLeave(roomId, playerId, true);
@@ -559,8 +530,8 @@ export function registerSocketHandlers(
 
       // Si el jugador ya tiene otra conexión activa (por ejemplo recargó y
       // reanudó antes de que el servidor detectara el cierre del socket viejo),
-      // este disconnect es obsoleto: no debe marcarlo ausente ni programar su
-      // abandono. La sala por playerId la ocupa el socket activo.
+      // este disconnect es obsoleto: no debe marcarlo ausente. La sala por
+      // playerId la ocupa el socket activo.
       const playerSockets = io.sockets.adapter.rooms.get(playerId);
       if (playerSockets && playerSockets.size > 0) return;
 
@@ -570,32 +541,11 @@ export function registerSocketHandlers(
       // los demás ven que espera y pueden seguir jugando con él.
       roomManager.markDisconnected(room, playerId);
 
-      // Una recarga de página o un corte de conexión no son un abandono: se
-      // abre una ventana de gracia y, si el jugador vuelve, sigue en la partida
-      // exactamente donde estaba.
-      if (graceMs > 0) {
-        socket.to(roomId).emit("player_disconnected", { playerId, graceMs });
-        emitRoomUpdated(room);
-        broadcastGameState(room);
-        cancelGrace(playerId);
-        graceTimers.set(
-          playerId,
-          setTimeout(() => {
-            graceTimers.delete(playerId);
-            const current = roomManager.getRoom(roomId);
-            // Si el jugador volvió, `bindSession` ya había cancelado este
-            // temporizador y el callback no llega a ejecutarse: que se esté
-            // ejecutando significa que sigue sin conexión.
-            if (!current || !current.players.some((p) => p.id === playerId)) return;
-            // Defensa extra: si hay una conexión activa, no expulsar.
-            if ((io.sockets.adapter.rooms.get(playerId)?.size ?? 0) > 0) return;
-            applyLeave(roomId, playerId, false);
-          }, graceMs)
-        );
-        return;
-      }
-
-      applyLeave(roomId, playerId, false);
+      // Cerrar/recargar la página no es abandono: el jugador sigue en la partida
+      // y se espera indefinidamente a que vuelva (puede reconectar con su sesión).
+      socket.to(roomId).emit("player_disconnected", { playerId });
+      emitRoomUpdated(room);
+      broadcastGameState(room);
     });
   });
 }

@@ -86,7 +86,7 @@ export default function App() {
      * Cada reconexión crea un socket nuevo, y el servidor solo asocia la
      * partida a una conexión concreta. Por eso hay que volver a presentarle la
      * identidad: es lo que repone el estado tras recargar la página o recuperar
-     * la conexión, y lo que mantiene la ventana de gracia viva.
+     * la conexión, sin límite de tiempo.
      */
     const resumeIfPossible = () => {
       const current = sessionRef.current;
@@ -161,9 +161,7 @@ export default function App() {
     const onPlayerDisconnected = (data: PlayerDisconnectedPayload) => {
       const name =
         playersRef.current.find((p) => p.id === data.playerId)?.name ?? "Alguien";
-      showNotice(
-        `${name} perdió la conexión. Tiene ${Math.round(data.graceMs / 1000)} s para volver.`
-      );
+      showNotice(`${name} perdió la conexión.`);
     };
 
     const onPlayerReconnected = (data: PlayerReconnectedPayload) => {
@@ -260,9 +258,9 @@ export default function App() {
   };
 
   const handleLeave = () => {
-    // Abandono explícito: el servidor aplica la salida de inmediato, sin esperar
-    // la ventana de gracia. Si la conexión está caída no hay nada que enviar, y
-    // el propio servidor cerrará la plaza al vencer su temporizador.
+    // Abandono explícito: el servidor aplica la salida de inmediato. Si la
+    // conexión está caída no hay nada que enviar y solo se limpia la sesión
+    // local; la partida queda esperando en el servidor.
     emitLeaveGame();
     sessionRef.current = null;
     clearSession();
@@ -348,8 +346,8 @@ export default function App() {
 
 /**
  * Aviso de conexión. La partida se mantiene visible aunque el socket caiga:
- * el backend mantiene la partida en memoria (y en disco) durante la ventana de
- * gracia, así que recargar o perder cobertura no significa perder el juego.
+ * el backend conserva la sala en memoria (y en disco) sin límite de tiempo,
+ * así que recargar o perder cobertura no significa perder el juego.
  */
 function StatusBanner({
   online,

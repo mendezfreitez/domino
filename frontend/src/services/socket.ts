@@ -26,7 +26,7 @@ export function emitResumeSession(roomId: string, playerId: string): void {
   socket.emit("resume_session", { roomId, playerId });
 }
 
-/** Abandono explícito: no espera la ventana de gracia del servidor. */
+/** Abandono explícito: sale de la partida de inmediato. */
 export function emitLeaveGame(): void {
   socket.emit("leave_game");
 }

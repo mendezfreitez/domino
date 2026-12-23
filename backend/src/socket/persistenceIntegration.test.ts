@@ -144,7 +144,7 @@ interface Harness {
  */
 async function startBackend(
   dbPath: string,
-  options: { graceMs?: number; port: number; degraded?: boolean }
+  options: { port: number; degraded?: boolean }
 ): Promise<Harness> {
   const http = createServer();
   const io = new Server(http, { cors: { origin: "*" } });
@@ -152,9 +152,7 @@ async function startBackend(
     ? GameRepository.unavailable("sin sqlite")
     : new GameRepository({ path: dbPath });
   const roomManager = new RoomManager(repository);
-  registerSocketHandlers(io, roomManager, {
-    disconnectGraceMs: options.graceMs ?? 20_000,
-  });
+  registerSocketHandlers(io, roomManager);
   await new Promise<void>((resolve) => http.listen(options.port, resolve));
   return {
     io,
@@ -322,7 +320,7 @@ async function main(): Promise<void> {
     const bye = await goodbye;
     assert(
       bye.playerId === playersBefore.playerId,
-      "los demás jugadores se enteran de que se ha ido (aún dentro del plazo)"
+      "los demás jugadores se enteran de que perdió la conexión"
     );
 
     const reloaded = await connectClient(backend.url);
@@ -664,18 +662,15 @@ async function main(): Promise<void> {
     );
     corruptClient.close();
 
-    console.log("--- Abandono explícito y espera de reconexión ---");
+    console.log("--- Desconexión indefinida y abandono explícito ---");
 
-    const gracePath = join(tempDir, "grace.db");
-    const graceBackend = await startBackend(gracePath, {
-      port: 3204,
-      graceMs: 1500,
-    });
-    backends.push(graceBackend);
+    const waitPath = join(tempDir, "wait.db");
+    const waitBackend = await startBackend(waitPath, { port: 3204 });
+    backends.push(waitBackend);
 
     const gClients: TestClient[] = [];
     for (const name of names) {
-      const client = await connectClient(graceBackend.url);
+      const client = await connectClient(waitBackend.url);
       const session: TestClient = { client, playerId: "", name, state: null };
       client.on("game_updated", (state: GameStateForPlayer) => {
         session.state = state;
@@ -691,8 +686,18 @@ async function main(): Promise<void> {
     await Promise.all(gStarted);
     await wait(200);
 
-    // Desconexión corta: dentro del plazo nadie es expulsado.
+    // Desconexión: no se expulsa al jugador ni se termina la partida; se espera
+    // indefinidamente a que vuelva.
+    const gDisconnected = onceEvent<{ playerId: string }>(
+      gClients[0].client,
+      "player_disconnected"
+    );
     gClients[1].client.disconnect();
+    const disconnectNotice = await gDisconnected;
+    assert(
+      disconnectNotice.playerId === gClients[1].playerId,
+      "los demás reciben el aviso de desconexión"
+    );
     await waitFor(
       () => !gClients[0].state!.connectedPlayerIds.includes(gClients[1].playerId),
       3000
@@ -700,19 +705,19 @@ async function main(): Promise<void> {
     await wait(500);
     assert(
       gClients[0].state?.status === "playing",
-      "dentro del plazo de gracia la partida sigue en curso"
+      "la partida sigue en curso tras la desconexión"
     );
     assert(
       gClients[0].state?.players.length === 4,
-      "el jugador desconectado sigue en la mesa mientras espera"
+      "el jugador desconectado sigue en la mesa"
     );
     assert(
       gClients[0].state?.connectedPlayerIds.includes(gClients[1].playerId) === false,
       "los demás ven que ese jugador está sin conexión"
     );
 
-    // Regreso dentro del plazo: vuelve a la partida con su turno intacto.
-    const gBack = await connectClient(graceBackend.url);
+    // Regreso: vuelve a la partida con su mano intacta.
+    const gBack = await connectClient(waitBackend.url);
     const gResumedState = { current: null as GameStateForPlayer | null };
     gBack.on("game_updated", (state: GameStateForPlayer) => {
       gResumedState.current = state;
@@ -722,7 +727,7 @@ async function main(): Promise<void> {
       roomId: gRoom.roomId,
       playerId: gClients[1].playerId,
     });
-    assert((await gResume).gameStarted, "el jugador vuelve dentro del plazo");
+    assert((await gResume).gameStarted, "el jugador puede volver cuando quiera");
     await waitFor(() => gResumedState.current !== null, 3000);
     assert(
       gResumedState.current?.yourHand.length === 7,
@@ -737,27 +742,20 @@ async function main(): Promise<void> {
       "los demás vuelven a verlo conectado"
     );
 
-    // Ahora sí, desconexión que se agota: se aplica el abandono.
-    const gBye = onceEvent<{ player: { id: string }; explicit: boolean }>(
-      gClients[0].client,
-      "player_left"
-    );
+    // Otro corte prolongado tampoco expulsa ni termina la partida.
     gBack.disconnect();
-    const left = await Promise.race([gBye, wait(4000).then(() => null)]);
+    await wait(1800);
     assert(
-      left !== null && left.player.id === gClients[1].playerId,
-      "agotado el plazo, el jugador se considera ausente"
+      gClients[0].state?.status === "playing" &&
+        gClients[0].state?.players.length === 4,
+      "una ausencia prolongada no expulsa al jugador ni termina la partida"
     );
-    const finished = await waitFor(
-      () => gClients[0].state?.status === "finished",
-      4000
-    );
-    assert(finished, "la partida termina cuando el plazo expira sin regreso");
+    gClients[1].client.close();
 
-    // Abandono explícito: no espera el plazo.
+    // Abandono explícito: sí expulsa y termina la partida al instante.
     const pClients: TestClient[] = [];
     for (const name of names) {
-      const client = await connectClient(graceBackend.url);
+      const client = await connectClient(waitBackend.url);
       const session: TestClient = { client, playerId: "", name, state: null };
       client.on("game_updated", (state: GameStateForPlayer) => {
         session.state = state;
@@ -800,7 +798,6 @@ async function main(): Promise<void> {
     // reconexión a una sala que sigue en memoria debe funcionar igual.
     const degradedBackend = await startBackend(join(tempDir, "no.db"), {
       port: 3205,
-      graceMs: 20_000,
       degraded: true,
     });
     backends.push(degradedBackend);
