@@ -62,7 +62,7 @@
 
 .board-drop.active {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 .board-drop.blocked {
