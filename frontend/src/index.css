@@ -179,13 +179,13 @@ input[type="text"]:focus {
   line-height: 1.4;
 }
 
-/* Aviso de conexión. Va fijo y por encima porque la mesa de juego ocupa toda la
-   pantalla: empujarla hacia abajo la encogería. */
+/* Aviso de conexión. Va fijo y centrado en pantalla para que no se pierda
+   sobre la mesa de juego. */
 .status-banner {
   position: fixed;
-  top: 16px;
+  top: 50%;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   z-index: 60;
   max-width: min(88vw, 520px);
   background: rgba(24, 40, 43, 0.96);

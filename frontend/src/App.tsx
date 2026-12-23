@@ -55,12 +55,23 @@ export default function App() {
    */
   const sessionRef = useRef<StoredSession | null>(null);
   const noticeTimer = useRef<number | null>(null);
+  /** Jugadores desconectados (id -> nombre) cuyo aviso debe seguir visible. */
+  const disconnectedRef = useRef<Map<string, string>>(new Map());
   /**
    * Espejo del roster. Los manejadores de socket se registran una sola vez, así
    * que no pueden cerrar sobre el `players` del primer render: sin este espejo,
    * un aviso de conexión llegaría siempre sin el nombre del jugador.
    */
   const playersRef = useRef<Player[]>([]);
+
+  const clearNoticeState = () => {
+    if (noticeTimer.current) {
+      window.clearTimeout(noticeTimer.current);
+      noticeTimer.current = null;
+    }
+    disconnectedRef.current.clear();
+    setNotice(null);
+  };
 
   useEffect(() => {
     playersRef.current = players;
@@ -76,10 +87,26 @@ export default function App() {
       setView("resuming");
     }
 
-    const showNotice = (text: string) => {
+    const showNotice = (text: string, persistent = false) => {
       setNotice(text);
-      if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
-      noticeTimer.current = window.setTimeout(() => setNotice(null), 4000);
+      if (noticeTimer.current) {
+        window.clearTimeout(noticeTimer.current);
+        noticeTimer.current = null;
+      }
+      if (!persistent) {
+        noticeTimer.current = window.setTimeout(() => setNotice(null), 4000);
+      }
+    };
+
+    const syncDisconnectNotice = (): boolean => {
+      const names = Array.from(disconnectedRef.current.values());
+      if (names.length === 0) return false;
+      const text =
+        names.length === 1
+          ? `${names[0]} perdió la conexión.`
+          : `${names.join(", ")} perdieron la conexión.`;
+      showNotice(text, true);
+      return true;
     };
 
     /**
@@ -107,6 +134,7 @@ export default function App() {
       const session = { roomId: data.roomId, playerId: data.playerId };
       sessionRef.current = session;
       saveSession(session);
+      clearNoticeState();
       setRoomId(data.roomId);
       setPlayerId(data.playerId);
       setPlayers(data.players);
@@ -121,6 +149,12 @@ export default function App() {
       const session = { roomId: data.roomId, playerId: data.playerId };
       sessionRef.current = session;
       saveSession(session);
+      disconnectedRef.current.clear();
+      const connected = new Set(data.connectedPlayerIds);
+      for (const p of data.players) {
+        if (!connected.has(p.id)) disconnectedRef.current.set(p.id, p.name);
+      }
+      syncDisconnectNotice();
       setRoomId(data.roomId);
       setPlayerId(data.playerId);
       setPlayers(data.players);
@@ -137,6 +171,7 @@ export default function App() {
       // recarga y se vuelve a la portada.
       sessionRef.current = null;
       clearSession();
+      clearNoticeState();
       setRoomId("");
       setPlayerId("");
       setPlayers([]);
@@ -154,19 +189,25 @@ export default function App() {
       setPlayers(data.players);
     };
 
-    const onPlayerLeft = (data: { players: Player[] }) => {
+    const onPlayerLeft = (data: { player: Player; players: Player[] }) => {
       setPlayers(data.players);
+      disconnectedRef.current.delete(data.player.id);
+      syncDisconnectNotice();
     };
 
     const onPlayerDisconnected = (data: PlayerDisconnectedPayload) => {
       const name =
         playersRef.current.find((p) => p.id === data.playerId)?.name ?? "Alguien";
-      showNotice(`${name} perdió la conexión.`);
+      disconnectedRef.current.set(data.playerId, name);
+      syncDisconnectNotice();
     };
 
     const onPlayerReconnected = (data: PlayerReconnectedPayload) => {
       setPlayers(data.players);
-      showNotice(`${data.name} volvió a la mesa.`);
+      disconnectedRef.current.delete(data.playerId);
+      if (!syncDisconnectNotice()) {
+        showNotice(`${data.name} volvió a la mesa.`);
+      }
     };
 
     const onGameStarted = () => {
@@ -264,6 +305,7 @@ export default function App() {
     emitLeaveGame();
     sessionRef.current = null;
     clearSession();
+    clearNoticeState();
     setView("home");
     setRoomId("");
     setPlayerId("");
@@ -272,7 +314,6 @@ export default function App() {
     setGameResult(null);
     setError(null);
     setLastPass(null);
-    setNotice(null);
   };
 
   const handlePlayTile = (tileId: string, side: "left" | "right") => {
