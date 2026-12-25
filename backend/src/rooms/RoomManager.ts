@@ -5,11 +5,11 @@ import {
   CorruptGameStateError,
   PersistenceError,
 } from "../persistence/persistence.types.js";
+import { MAX_NAME_LENGTH, sanitizePlayerName } from "./playerName.js";
 
 const MAX_PLAYERS = 4;
 const ROOM_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ROOM_CODE_LENGTH = 5;
-const MAX_NAME_LENGTH = 20;
 
 export type RoomStatus = "waiting" | "playing" | "finished";
 
@@ -500,11 +500,11 @@ export class RoomManager {
   }
 
   private normalizeName(name: string): string {
-    const trimmed = (name ?? "").trim();
-    if (trimmed.length === 0) {
-      return `Jugador ${Math.floor(Math.random() * 9000) + 1000}`;
+    const sanitized = sanitizePlayerName(name);
+    if (sanitized.length === 0) {
+      return `Jugador${Math.floor(Math.random() * 9000) + 1000}`;
     }
-    return trimmed.slice(0, MAX_NAME_LENGTH);
+    return sanitized;
   }
 }
 

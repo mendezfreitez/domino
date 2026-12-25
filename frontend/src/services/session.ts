@@ -7,6 +7,8 @@
  * aquí no se guarda ninguna mano ni ningún estado de juego.
  */
 
+import { sanitizePlayerName } from "./playerName";
+
 const SESSION_KEY = "domino.session";
 const NAME_KEY = "domino.playerName";
 
@@ -57,7 +59,7 @@ export function clearSession(): void {
 
 export function loadPlayerName(): string {
   try {
-    return localStorage.getItem(NAME_KEY) ?? "";
+    return sanitizePlayerName(localStorage.getItem(NAME_KEY) ?? "");
   } catch {
     return "";
   }
@@ -65,7 +67,7 @@ export function loadPlayerName(): string {
 
 export function savePlayerName(name: string): void {
   try {
-    localStorage.setItem(NAME_KEY, name);
+    localStorage.setItem(NAME_KEY, sanitizePlayerName(name));
   } catch {
     // El nombre solo es informativo.
   }

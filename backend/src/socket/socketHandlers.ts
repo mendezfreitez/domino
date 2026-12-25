@@ -4,6 +4,7 @@ import { PersistenceError } from "../persistence/persistence.types.js";
 import { getGameStateForPlayer } from "../rooms/gameStatePresenter.js";
 import { Room, RoomManager } from "../rooms/RoomManager.js";
 import { RoomLocks } from "../rooms/RoomLocks.js";
+import { getPlayerNameError } from "../rooms/playerName.js";
 
 interface SocketSession {
   playerId: string | null;
@@ -246,10 +247,14 @@ export function registerSocketHandlers(
 
     socket.on("create_room", (payload: unknown) => {
       if (session.roomId) return;
-      const playerName =
-        (payload as { playerName?: string } | null)?.playerName ?? "Jugador";
+      const playerName = (payload as { playerName?: unknown } | null)?.playerName;
+      const nameError = getPlayerNameError(playerName);
+      if (nameError) {
+        socket.emit("room_error", { message: nameError, code: "invalid-name" });
+        return;
+      }
 
-      const { room, player } = roomManager.createRoom(playerName);
+      const { room, player } = roomManager.createRoom((playerName as string).trim());
       bindSession(room, player.id);
 
       sendRoomInfo(room, player.id);
@@ -258,11 +263,16 @@ export function registerSocketHandlers(
 
     socket.on("join_room", (payload: unknown) => {
       if (session.roomId) return;
-      const data = payload as { roomId?: string; playerName?: string } | null;
+      const data = payload as { roomId?: string; playerName?: unknown } | null;
       const roomId = data?.roomId ?? "";
-      const playerName = data?.playerName ?? "Jugador";
+      const playerName = data?.playerName;
+      const nameError = getPlayerNameError(playerName);
+      if (nameError) {
+        socket.emit("room_error", { message: nameError, code: "invalid-name" });
+        return;
+      }
 
-      const result = roomManager.joinRoom(roomId, playerName);
+      const result = roomManager.joinRoom(roomId, (playerName as string).trim());
       if (!result.ok) {
         socket.emit("room_error", { message: result.error, code: "join-failed" });
         return;

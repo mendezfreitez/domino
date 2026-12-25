@@ -137,6 +137,74 @@ async function main(): Promise<void> {
     assert(created.roomId.length === 5, `el servidor genera un código de 5 caracteres (${created.roomId})`);
     assert(created.playerId.length > 0, "el creador recibe su playerId");
 
+    console.log("--- Validación del nombre ---");
+
+    const validator = await connectClient();
+    const invalidNames = [
+      "",
+      "   ",
+      "a",
+      "ab",
+      "abcdefghijklm",
+      "Ana 1",
+      "Ana_1",
+      "Ana-1",
+      "Ana!",
+      "😀😀😀",
+    ];
+    for (const invalid of invalidNames) {
+      const createError = onceEvent(validator, "room_error") as Promise<{
+        message: string;
+        code: string;
+      }>;
+      validator.emit("create_room", { playerName: invalid });
+      const createResult = await createError;
+      assert(
+        createResult.code === "invalid-name",
+        `create_room rechaza el nombre ${JSON.stringify(invalid)}`
+      );
+
+      const joinError = onceEvent(validator, "room_error") as Promise<{
+        message: string;
+        code: string;
+      }>;
+      validator.emit("join_room", {
+        roomId: created.roomId,
+        playerName: invalid,
+      });
+      const joinResult = await joinError;
+      assert(
+        joinResult.code === "invalid-name",
+        `join_room rechaza el nombre ${JSON.stringify(invalid)}`
+      );
+    }
+
+    const validCreate = onceEvent(validator, "room_created") as Promise<{
+      roomId: string;
+    }>;
+    validator.emit("create_room", { playerName: "José1" });
+    const validRoom = await validCreate;
+    assert(
+      validRoom.roomId.length === 5,
+      "create_room acepta letras acentuadas y números"
+    );
+
+    const validJoiner = await connectClient();
+    const validJoin = onceEvent(validJoiner, "room_created") as Promise<{
+      roomId: string;
+    }>;
+    validJoiner.emit("join_room", {
+      roomId: validRoom.roomId,
+      playerName: "a".repeat(12),
+    });
+    const joinedValid = await validJoin;
+    assert(
+      joinedValid.roomId === validRoom.roomId,
+      "join_room acepta un nombre de 12 caracteres"
+    );
+    validator.disconnect();
+    validJoiner.disconnect();
+
     for (let i = 1; i <= 3; i++) {
       const p = onceEvent(sessions[i].client, "room_created") as Promise<{
         roomId: string;

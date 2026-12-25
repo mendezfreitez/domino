@@ -1,5 +1,10 @@
 import { FormEvent, useEffect, useState } from "react";
 import { emitCreateRoom, emitJoinRoom } from "../../services/socket";
+import {
+  MAX_NAME_LENGTH,
+  getPlayerNameError,
+  sanitizePlayerName,
+} from "../../services/playerName";
 import "./Home.css";
 
 interface HomeProps {
@@ -10,7 +15,8 @@ interface HomeProps {
 }
 
 export function Home({ initialName, onNameChange, onClearError, error }: HomeProps) {
-  const [name, setName] = useState(initialName);
+  const [name, setName] = useState(() => sanitizePlayerName(initialName));
+  const [nameError, setNameError] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [joining, setJoining] = useState(false);
 
@@ -18,18 +24,36 @@ export function Home({ initialName, onNameChange, onClearError, error }: HomePro
     if (error) setJoining(false);
   }, [error]);
 
-  const handleCreate = (e: FormEvent) => {
-    e.preventDefault();
+  const submitName = (): boolean => {
+    const validationError = getPlayerNameError(name);
+    if (validationError) {
+      setNameError(validationError);
+      onClearError();
+      setJoining(false);
+      return false;
+    }
+    setNameError(null);
     onNameChange(name);
     onClearError();
+    return true;
+  };
+
+  const handleNameInput = (value: string) => {
+    setName(sanitizePlayerName(value));
+    setNameError(null);
+    onClearError();
+  };
+
+  const handleCreate = (e: FormEvent) => {
+    e.preventDefault();
+    if (!submitName()) return;
     setJoining(false);
     emitCreateRoom(name);
   };
 
   const handleJoin = (e: FormEvent) => {
     e.preventDefault();
-    onNameChange(name);
-    onClearError();
+    if (!submitName()) return;
     setJoining(true);
     emitJoinRoom(code, name);
   };
@@ -51,11 +75,12 @@ export function Home({ initialName, onNameChange, onClearError, error }: HomePro
             id="player-name"
             type="text"
             value={name}
-            maxLength={20}
-            onChange={(e) => setName(e.target.value)}
+            maxLength={MAX_NAME_LENGTH}
+            onChange={(e) => handleNameInput(e.target.value)}
             placeholder="Ej. Daniel"
             autoComplete="off"
           />
+          <p className="home-hint">De 3 a 12 caracteres · solo letras y números</p>
         </div>
 
         <form onSubmit={handleCreate}>
@@ -82,7 +107,11 @@ export function Home({ initialName, onNameChange, onClearError, error }: HomePro
           </button>
         </form>
 
-        {error && <div className="error-banner home-error" role="alert">{error}</div>}
+        {(nameError ?? error) && (
+          <div className="error-banner home-error" role="alert">
+            {nameError ?? error}
+          </div>
+        )}
       </section>
       <p className="home-footnote">Comparte el código de sala con tus amigos para jugar.</p>
     </div>
